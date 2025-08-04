@@ -1,0 +1,25 @@
+[project]
+name = "coincidence"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "ipykernel>=6.30.0",
+    "pandas>=2.3.1",
+    "pytest>=8.4.1",
+    "ruff>=0.12.5",
+    "snakeviz>=2.2.2",
+    "symeval",
+    "sympy>=1.14.0",
+    "timeout-decorator>=0.5.0",
+]
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-ra -q"
+testpaths = ["tests"]
+python_files = ["test*.py"]
+python_functions = ["test_*"]
+
+[tool.uv.sources]
+symeval = { git = "https://github.com/tongyx361/symeval.git" }
