@@ -1,6 +1,19 @@
 # from math import floor, log10
 
-from sympy import Add, E, EulerGamma, Mul, Number, Pow, Rational, log, pi, simplify, sin
+from sympy import (
+    Add,
+    E,
+    EulerGamma,
+    Mul,
+    Number,
+    Pow,
+    Rational,
+    count_ops,
+    log,
+    pi,
+    simplify,
+    sin,
+)
 
 # from src.custom.generation import Generator
 # from src.custom.node import BinaryOp, F, Function, Number, Op
@@ -16,19 +29,21 @@ n_1 = Number("-1")
 epsilon = Number("10e-12")
 
 
-def test_generator_loop_():
-    gen = Generator(expr_base={n1, n2})
+def test_generator_loop():
+    gen = Generator(expr_base={n1, n2}, depth=1)
     expr_set = set(gen.loop())
-    gen.expr_set.update(expr_set)
 
     diff = expr_set.symmetric_difference(
         {
+            n0,
             n1,
             n2,
         }
     )
     assert len(diff) == 0
 
+    gen = Generator(expr_base={n1, n2}, depth=1)
+    gen.run()
     expr_set = set(gen.loop())
     diff = expr_set.symmetric_difference(
         {
@@ -61,10 +76,11 @@ def test_generator_loop_():
 
 
 def test_generator_set_skip_integer():
-    gen = Generator(depth=1, expr_base={n1, n2})
+    gen = Generator(depth=2, expr_base={n1, n2})
     gen.run()  # missing sin(2) and log(2)
     diff = set(gen.expr_set).symmetric_difference(
         {
+            n0,
             n1,
             n2,
             log(n2),
@@ -77,10 +93,11 @@ def test_generator_set_skip_integer():
 
 
 def test_generator_set_with_integer():
-    gen = Generator(depth=1, expr_base={n1, n2}, skip_integer=False)
+    gen = Generator(depth=2, expr_base={n1, n2}, skip_integer=False)
     gen.run()
     diff = set(gen.expr_set).symmetric_difference(
         {
+            Number("-2"),
             n_1,
             n0,
             n1,
@@ -117,25 +134,50 @@ def test_generator_pow_gap():
     assert gen.rule_e(pow_gap)
 
 
+def test_sympy():
+    expr = Mul(Add(n1, n2), Pow(3, n_1, evaluate=False), evaluate=False)
+    a1, a2 = expr.args
+
+
+def test_generator_big_fraction():
+    expr = Mul(Number("1024"), Pow(Number("8"), n_1, evaluate=False), evaluate=False)
+    gen = Generator(depth=1, expr_base={n1, n2}, skip_integer=True)
+    assert gen.rule_d(expr)
+    expr = Mul(
+        Number("279936"), Pow(Number("78125"), n_1, evaluate=False), evaluate=False
+    )
+    assert gen.rule_d(expr)
+
+
 def test_redundant_coincidence():
     expr_base = n1 + E - EulerGamma - pi
-    expr_red1 = n1 - pi - EulerGamma + E
-    expr_red2 = E - EulerGamma + n1 - pi
-    expr_nred3 = E - EulerGamma + n1 + pi
+    expr_red1 = n1 - pi - EulerGamma + E  # redundancy
+    expr_red2 = E - EulerGamma + n1 - pi  # redundancy
+    expr_nred3 = E - EulerGamma + n1 + pi  # different
+    expr_ored4 = -expr_base  # opposite redundancy
     expr_comp1 = simplify(expr_base - expr_red1)
     expr_comp2 = simplify(expr_base - expr_red2)
     expr_comp3 = simplify(expr_base - expr_nred3)
+    expr_comp4 = simplify(expr_base + expr_ored4)
     assert expr_comp1 == 0
     assert expr_comp2 == 0
     assert expr_comp3 != 0
-    # pow_gap2 = Pow(n1, Number("10001"), evaluate=False)
-    # assert gen.rule_e(pow_gap2)
-
-    # pow_gap3 = Pow(n1, Number("10000"), evaluate=False)
-    # assert not gen.rule_e(pow_gap3)
-
-    # pow_gap4 = Pow(n1, Number("0"), evaluate=False)
-    # assert gen.rule_e(pow_gap4)
+    assert expr_comp4 == 0
+    e1 = n1 + E
+    e2 = EulerGamma + pi
+    e3 = n1 - pi
+    e4 = EulerGamma - E
+    e5 = E - EulerGamma
+    e6 = -n1 - pi
+    e7 = -n1 + pi
+    gen = Generator(filepath="test.csv")
+    expr_set = {e1, e2, e3, e4, e5, e6, e7}
+    gen.expr_set = expr_set
+    expr_list = []
+    for e in expr_set:
+        expr_list.append((e, float(gen.timeout_eval(e)), count_ops(e)))
+    gen.expr_list = expr_list
+    gen.filter_coincidence_redundancy()
 
 
 # def test_redundant_coincidence():
