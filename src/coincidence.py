@@ -11,6 +11,7 @@ from sympy import (
     Number,
     Pow,
     Rational,
+    cancel,
     count_ops,
     ln,
     oo,
@@ -22,27 +23,36 @@ from sympy import (
 from sympy.core.function import FunctionClass
 from timeout_decorator import TimeoutError, timeout
 
+
+def transform_constant(mantis, exponent):
+    return mantis * exponent
+    return mantis
+    return ln(mantis)
+
+
 EVALUATE = False
 a, b, c, e, k, p, v = symbols("a b c e k p v")
 constants_subs = {
-    a: Number(6.02214076 * 10e23),
-    b: Number(1.380649 * 10e-23),
-    c: Number(299_792_458),
-    e: Number(1.602176634 * 10e-19),
-    k: Number(683),
-    p: Number(6.62607015 * 10e-34),
-    v: Number(9_192_631_770),
+    a: Number(transform_constant(6.02214076, 1e23)),
+    b: Number(transform_constant(1.380649, 1e-23)),
+    c: Number(transform_constant(2.99792458, 1e8)),
+    e: Number(transform_constant(1.602176634, 1e-19)),
+    k: Number(transform_constant(6.83, 1e2)),
+    p: Number(transform_constant(6.62607015, 1e-34)),
+    v: Number(transform_constant(9.192631770, 1e9)),
 }
 numbers = list(map(Number, range(30)))
 n_1 = Number("-1")
 constants = [a, b, c, e, k, p, v]
 elements = numbers[:13] + ["GoldenRatio"]
-elements = numbers[:8] + [EulerGamma, GoldenRatio, E, pi]
-elements = numbers[:3] + constants
 elements = numbers[:8]
+elements = numbers[:5] + [EulerGamma, GoldenRatio, E, pi]
+elements = [pi]
+elements = numbers[:3] + constants
 
 default_elements = elements
 UnionExpr = Union[Number, Add, Pow, Mul, Any]
+# l = Function("l")
 
 
 class Generator:
@@ -69,9 +79,10 @@ class Generator:
         self.operations: List[str] = ["+", "-", "*", "/", "**"]  # , "**"
         self.functions: List[FunctionClass] = [sin, ln]  # ["sin", "ln"]
         self.physics = physics
+        self.subs = constants_subs if self.physics else {}
         self.skip_integer = skip_integer
         self.threshold = threshold
-        self.upper_bound_integer = 3000
+        self.upper_bound = 1e5
 
     def loop(self):
         """Generator over all expression in expr_set + expr_base"""
@@ -141,14 +152,14 @@ class Generator:
                 if self.rule_v(value):
                     return
 
-                expr = simplify(raw_expr, ratio=oo)
+                expr = cancel(raw_expr)
                 if self.rule_reduction(expr, raw_expr):
                     return
 
             except (ValueError, ZeroDivisionError, TypeError):
                 return
         else:  # include expr without rules on first turn
-            expr = simplify(raw_expr, ratio=oo)
+            expr = cancel(raw_expr)
             value = self.timeout_eval(expr)
             value = float(value)
 
@@ -160,6 +171,159 @@ class Generator:
 
         if self.filepath:
             self.file.write(f"{str(expr)},{value},{expr_count}\n")
+
+    def export(self):
+        if self.filepath:
+            with open(self.filepath) as file:
+                file.write("str,val,cnt\n")
+                for expr in self.expr_set:
+                    s = str(expr)
+                    v = self.timeout_eval(expr)
+                    c = count_ops(expr)
+                    file.write(f"{s},{v},{c}\n")
+
+    def run(self):
+        """Compute all irreductible expr for all depth level recursively"""
+        if self.filepath:
+            self.file = open(self.filepath, "w")
+            self.file.write("str,val,cnt\n")
+
+        for depth in range(1, self.depth + 1):
+            self.expr_current = set()
+            i = 0
+            for i, expr in enumerate(self.loop()):
+                self.feed(expr, depth)
+            self.expr_set.update(self.expr_current)
+            self.expr_last = self.expr_current
+            print(
+                "depth",
+                depth,
+                "parsed",
+                str(i + 1),
+                "added",
+                len(self.expr_current),
+                "total",
+                len(self.expr_set),
+            )
+
+        if self.filepath:
+            self.file.close()
+            # self.filter_coincidence_redundancy()
+
+    def rule_reduction(self, expr, raw_expr):
+        """skip on any reduction found"""
+        return expr == raw_expr and str(expr) in self.expr_set_str
+
+    def rule_integer(self, expr):
+        """integer values are skipped"""
+        if self.skip_integer:
+            return expr.is_integer
+        return False
+
+    def rule_d(self, expr):  # TODO rewrite with Mul
+        """Fraction of big integer create uninteresting approximation"""
+        if expr.func == Mul:
+            left, right = expr.args  # always 2 argument in this context
+            if left.is_integer and right.func == Pow:
+                base, exp = right.args
+                if base.is_integer and exp == -1:
+                    return (
+                        abs(base).subs(self.subs) > self.upper_bound
+                        or abs(left).subs(self.subs) > self.upper_bound
+                    )
+
+        if expr.func == Rational:
+            left, right = (
+                expr.numerator,
+                expr.denominator,
+            )  # always 2 argument in this context
+            return (
+                abs(left).subs(self.subs) > self.upper_bound
+                or abs(right).subs(self.subs) > self.upper_bound
+            )
+
+        if expr.func == Pow:
+            base, exp = expr.args
+            if base.is_integer and exp == -1:
+                return abs(base).subs(self.subs) > self.upper_bound
+        return False
+
+    def rule_e(self, expr):
+        """Big number combined with small number produce fake coincidence"""
+        if expr.func == Pow:
+            base, exp = expr.args
+            return self.almost(exp, 0) or self.almost(exp, 1) or self.almost(base, 1)
+        return False
+
+    def rule_too_big(self, expr):
+        if expr.func == Pow:
+            base, exp = expr.args
+            # https://www.desmos.com/calculator/2gdk8nfek9
+            return (exp.subs(self.subs) * log(base.subs(self.subs))) > self.upper_bound
+        return False
+
+    def rule_f(self, expr):
+        """Big number combined with small number produce fake coincidence"""
+        if expr.func == Add:
+            a, b = expr.args
+            m = a if (a <= b).subs(self.subs) else b  # min
+            if m == 0:
+                return True
+            M = a if (a > b).subs(self.subs) else b  # max
+            if M == 0:
+                return False
+            return self.almost(m / M, 0)
+        return False
+
+    def rule_v(self, value):
+        """none and nan value are skipped"""
+        # skipped redundant value but different expression. Keep from "re finding" identity
+        return (
+            value > self.upper_bound
+            or value is None
+            or np.isnan(value)
+            or value in self.expr_values
+        )
+
+    def rule_op_zero(self, expr1, op, expr2):
+        """
+        Skip results with operand zero
+        x**0=1, 0**x=0, 0**0=u, x+0=x, 0+x=x, 0+0=0, 0*x=0, x*0=0, 0*0=0, 0/x=0, x/0=u, 0/0=u, x-0=x
+        """
+        return (
+            (expr1 == 0 or expr2 == 0)
+            and op
+            in [
+                "**",
+                "+",
+                "*",
+                "/",
+            ]
+            or expr2 == 0
+            and op == "-"
+        )
+
+    def rule_op_same(self, expr1, op, expr2):
+        """Skip results on cancelling operations"""
+        return expr1 == expr2 and op in ["-", "/"]
+
+    def rule_op_one(self, expr1, op, expr2):
+        """Skip results with operand 1"""
+        return (expr1 == 1 or expr2 == 1) and op in ["**", "*"]
+
+    def almost(self, value, expected):
+        return 0 < abs(value - expected).subs(self.subs) <= self.threshold
+
+    @timeout(0.1)
+    def timeout_eval(self, expr):
+        try:
+            if self.physics:
+                return expr.subs(constants_subs).evalf()
+            else:
+                return expr.evalf()
+        except TimeoutError:
+            print("eval failed ", expr)
+            return "nan"
 
     def filter_coincidence_redundancy(self):
         def compute_diff(a: float, b: float):
@@ -224,147 +388,6 @@ class Generator:
                 expr_compare_diff2.append([s, v1, v2, d, c])
             i += 1
         return expr_compare_diff2
-
-    def export(self):
-        if self.filepath:
-            with open(self.filepath) as file:
-                file.write("str,val,cnt\n")
-                for expr in self.expr_set:
-                    s = str(expr)
-                    v = self.timeout_eval(expr)
-                    c = count_ops(expr)
-                    file.write(f"{s},{v},{c}\n")
-
-    def run(self):
-        """Compute all irreductible expr for all depth level recursively"""
-        if self.filepath:
-            self.file = open(self.filepath, "w")
-            self.file.write("str,val,cnt\n")
-
-        for depth in range(1, self.depth + 1):
-            self.expr_current = set()
-            i = 0
-            for i, expr in enumerate(self.loop()):
-                self.feed(expr, depth)
-            self.expr_set.update(self.expr_current)
-            self.expr_last = self.expr_current
-            print(
-                "depth",
-                depth,
-                "parsed",
-                str(i + 1),
-                "added",
-                len(self.expr_current),
-                "total",
-                len(self.expr_set),
-            )
-
-        if self.filepath:
-            self.file.close()
-            # self.filter_coincidence_redundancy()
-
-    def rule_reduction(self, expr, raw_expr):
-        """skip on any reduction found"""
-        return expr == raw_expr and str(expr) in self.expr_set_str
-
-    def rule_integer(self, expr):
-        """integer values are skipped"""
-        if self.skip_integer:
-            return expr.is_integer
-        return False
-
-    def rule_d(self, expr):  # TODO rewrite with Mul
-        """Fraction of big integer create uninteresting approximation"""
-        if expr.func == Mul:
-            left, right = expr.args  # always 2 argument in this context
-            if left.is_integer and right.func == Pow:
-                base, exp = right.args
-                if base.is_integer and exp == -1:
-                    return (
-                        abs(base) > self.upper_bound_integer
-                        or abs(left) > self.upper_bound_integer
-                    )
-
-        if expr.func == Rational:
-            left, right = (
-                expr.numerator,
-                expr.denominator,
-            )  # always 2 argument in this context
-            return (
-                abs(left) > self.upper_bound_integer
-                or abs(right) > self.upper_bound_integer
-            )
-
-        return False
-
-    def rule_e(self, expr):
-        """Big number combined with small number produce fake coincidence"""
-        if expr.func == Pow:
-            base, exp = expr.args
-            return self.almost(exp, 0) or self.almost(exp, 1) or self.almost(base, 1)
-        return False
-
-    def rule_too_big(self, expr):
-        if expr.func == Pow:
-            base, exp = expr.args
-            # https://www.desmos.com/calculator/2gdk8nfek9
-            return exp * log(base) > 1e30
-
-    def rule_f(self, expr):
-        """Big number combined with small number produce fake coincidence"""
-        if expr.func == Add:
-            a, b = expr.args
-            m = a if a <= b else b  # min
-            if m == 0:
-                return True
-            M = a if a > b else b  # max
-            return self.almost(m / M, 0)
-        return False
-
-    def rule_v(self, value):
-        """none and nan value are skipped"""
-        # skipped redundant value but different expression. Keep from "re finding" identity
-        return value is None or np.isnan(value) or value in self.expr_values
-
-    def rule_op_zero(self, expr1, op, expr2):
-        """
-        Skip results with operand zero
-        x**0=1, 0**x=0, 0**0=u, x+0=x, 0+x=x, 0+0=0, 0*x=0, x*0=0, 0*0=0, 0/x=0, x/0=u, 0/0=u, x-0=x
-        """
-        return (
-            (expr1 == 0 or expr2 == 0)
-            and op
-            in [
-                "**",
-                "+",
-                "*",
-                "/",
-            ]
-            or expr2 == 0
-            and op == "-"
-        )
-
-    def rule_op_same(self, expr1, op, expr2):
-        """Skip results on cancelling operations"""
-        return expr1 == expr2 and op in ["-", "/"]
-
-    def rule_op_one(self, expr1, op, expr2):
-        """Skip results with operand 1"""
-        return (expr1 == 1 or expr2 == 1) and op in ["**", "*"]
-
-    def almost(self, value, expected):
-        return 0 < abs(value - expected) <= self.threshold
-
-    @timeout(0.01)
-    def timeout_eval(self, expr):
-        try:
-            if self.physics:
-                return expr.subs(constants_subs).evalf()
-            else:
-                return expr.evalf()
-        except TimeoutError:
-            print("eval failed ", expr)
-            return "nan"
 
 
 # Example usage
