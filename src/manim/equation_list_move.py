@@ -1,0 +1,123 @@
+import numpy as np
+from manim import BLACK, ORIGIN, UP, WHITE, Scene, Tex, Write
+
+
+class VerticalEquations(Scene):
+    def construct(self):
+        self.camera.background_color = WHITE
+        # Liste des équations au format LaTeX
+        equations = [
+            "$\\sin{\\left(\\frac{3}{4} \\right)} = \\frac{2}{\\gamma \\phi \\pi}$",
+            "$\\log{\\left(5 \\pi \\right)} = \\frac{14}{\\phi \\pi}$",
+            "$\\frac{16}{7 e} = \\sin{\\left(\\sin{\\left(\\phi \\right)} \\right)}$",
+            "$\\log{\\left(\\frac{4}{\\phi} \\right)} = \\frac{e \\sin{\\left(\\phi \\right)}}{3}$",
+            # "$\frac{\phi}{7 \log{\left(6 \right)}} = \frac{4}{\pi^{3}}$",
+            # "$\frac{\phi \pi}{28} = \frac{\log{\left(6 \right)}}{\pi^{2}}$",
+            # "$\frac{\phi \pi^{2}}{7} = \frac{4 \log{\left(6 \right)}}{\pi}$",
+            # "$\frac{\pi^{2}}{\log{\left(6 \right)}} = \frac{28}{\phi \pi}$",
+            # "$\frac{\pi}{4 \log{\left(6 \right)}} = \frac{7}{\phi \pi^{2}}$",
+            # "$\frac{\pi}{7 \log{\left(6 \right)}} = \frac{4}{\phi \pi^{2}}$",
+            # "$\frac{\pi^{3}}{7} = \frac{4 \log{\left(6 \right)}}{\phi}$",
+            # "$\frac{\phi}{4 \log{\left(6 \right)}} = \frac{7}{\pi^{3}}$",
+            # "$\frac{\pi^{3}}{4} = \frac{7 \log{\left(6 \right)}}{\phi}$",
+            # "$\frac{\pi^{2}}{28} = \frac{\log{\left(6 \right)}}{\phi \pi}$",
+            # "$\frac{\phi \pi^{2}}{4} = \frac{7 \log{\left(6 \right)}}{\pi}$",
+            # "$\frac{\phi \pi}{\log{\left(6 \right)}} = \frac{28}{\pi^{2}}$",
+            # "$\frac{\pi^{2}}{10} = \sin{\left(\frac{1}{\gamma} \right)}$",
+            # "$\sin{\left(3 \phi \right)} = - \frac{4}{7 \gamma}$",
+            # "$\sin{\left(\gamma e \right)} = 1$",
+            # "$\frac{\gamma^{2}}{\log{\left(2 \right)}} = \log{\left(\phi \right)} \sin{\left(\phi \right)}$",
+            # "$\frac{\gamma^{2}}{\sin{\left(\phi \right)}} = \log{\left(2 \right)} \log{\left(\phi \right)}$",
+            # "$\frac{\gamma^{2}}{\log{\left(\phi \right)}} = \log{\left(2 \right)} \sin{\left(\phi \right)}$",
+            # "$\frac{3 \gamma \phi}{e} = \log{\left(\frac{\phi}{\gamma} \right)}$",
+            # "$\frac{\log{\left(\phi \right)}}{\pi} = \frac{\gamma}{e \log{\left(4 \right)}}$",
+            # "$\frac{2 \log{\left(2 \right)}}{\pi} = \frac{\gamma}{e \log{\left(\phi \right)}}$",
+            # "$\frac{2 \log{\left(2 \right)}}{\gamma \pi} = \frac{1}{e \log{\left(\phi \right)}}$",
+            # "$\log{\left(4^{\frac{e}{\gamma}} \right)} = \frac{\pi}{\log{\left(\phi \right)}}$",
+            # "$\frac{2 \log{\left(\phi \right)}}{\pi} = \frac{\gamma}{e \log{\left(2 \right)}}$",
+            # "$\frac{e \log{\left(2 \right)}}{\gamma} = \frac{\pi}{2 \log{\left(\phi \right)}}$",
+            # "$\log{\left(\phi^{\log{\left(4 \right)}} \right)} = \frac{\gamma \pi}{e}$",
+            # "$\frac{e \log{\left(\phi \right)}}{\gamma} = \frac{\pi}{2 \log{\left(2 \right)}}$",
+            # "$\log{\left(2 \right)} \log{\left(\phi \right)} = \frac{\gamma \pi}{2 e}$",
+            # "$\frac{2 \log{\left(2 \right)}}{\gamma} = \frac{\pi}{e \log{\left(\phi \right)}}$",
+            # "$2 e \log{\left(\phi \right)} = \frac{\gamma \pi}{\log{\left(2 \right)}}$",
+            # "$\frac{\log{\left(\phi \right)}}{\gamma \pi} = \frac{1}{e \log{\left(4 \right)}}$",
+            # "$\frac{e \log{\left(2 \right)}}{\pi} = \frac{\gamma}{2 \log{\left(\phi \right)}}$",
+            # "$\frac{\log{\left(\phi \right)}}{\gamma} = \frac{\pi}{e \log{\left(4 \right)}}$",
+            # "$\frac{e \log{\left(\phi \right)}}{\pi} = \frac{\gamma}{2 \log{\left(2 \right)}}$",
+            # "$\frac{2 \log{\left(\phi \right)}}{\gamma} = \frac{\pi}{e \log{\left(2 \right)}}$",
+            # "$\log{\left(4^{e} \right)} = \frac{\gamma \pi}{\log{\left(\phi \right)}}$",
+            # "$e \log{\left(\phi \right)} = \frac{\gamma \pi}{\log{\left(4 \right)}}$",
+            # "$\log{\left(4^{\frac{e}{\pi}} \right)} = \frac{\gamma}{\log{\left(\phi \right)}}$",
+            # "$-1 = \sin{\left(\frac{e}{\gamma} \right)}$",
+            # "$- \frac{7 \phi}{5} = - \frac{5 e}{6}$",
+            # "$- \frac{7}{5 e} = - \frac{5}{6 \phi}$",
+            # "$- \frac{6}{5 e} = - \frac{5}{7 \phi}$",
+            # "$- \frac{6 \phi}{5} = - \frac{5 e}{7}$",
+            # "$\frac{1}{42} = \frac{\phi}{25 e}$",
+            # "$\frac{e}{21} = \frac{2 \phi}{25}$",
+            # "$\frac{e}{42} = \frac{\phi}{25}$",
+            # "$\frac{e}{7 \phi^{2}} = \frac{6}{25 \phi}$",
+            # "$\frac{5 \phi}{42} = \frac{\phi^{2}}{5 e}$",
+            # "$\frac{5}{49 \phi} = \frac{6}{35 e}$",
+            # "$\frac{5}{18 \phi} = \frac{7}{15 e}$",
+            # "$\frac{\pi}{42 \phi} = \frac{\pi}{25 e}$",
+            # "$\frac{25}{\gamma \phi} = \frac{42}{\gamma e}$",
+            # "$\frac{\gamma e}{7 \phi} = \frac{6 \gamma}{25}$",
+            # "$\frac{2 e}{21} = \frac{4 \phi}{25}$",
+            # "$\frac{e}{6 \phi \pi} = \frac{7}{25 \pi}$",
+            # "$\frac{5 e^{2}}{\phi} = \frac{42 e}{5}$",
+            # "$\frac{25}{7 e} = \frac{6 \phi}{e^{2}}$",
+            # "$\frac{5}{42 \gamma} = \frac{\phi}{5 \gamma e}$",
+            # "$\frac{25}{49} = \frac{6 \phi}{7 e}$",
+            # "$25 \gamma e = 42 \gamma \phi$",
+            # "$\frac{25 e}{\phi} = 42$",
+            # "$\frac{10}{3 \phi} = \frac{28}{5 e}$",
+            # "$\frac{25}{e \phi} = \frac{42}{e^{2}}$",
+            # "$25 e \pi = 42 \phi \pi$",
+            # "$\frac{1}{7 \phi} = \frac{6}{25 e}$",
+            # "$\frac{25 \pi}{\phi} = \frac{42 \pi}{e}$",
+            # "$\frac{e \pi}{42} = \frac{\phi \pi}{25}$",
+            # "$\frac{5 e}{3} = \frac{14 \phi}{5}$",
+            # "$\frac{25}{\phi \pi} = \frac{42}{e \pi}$",
+            # "$\frac{5 e}{24} = \frac{7 \phi}{20}$",
+            # "$25 e \phi = 42 \phi^{2}$",
+            # "$\frac{5 e}{6 \phi} = \frac{7}{5}$",
+            # "$\frac{e}{\phi} = \frac{42}{25}$",
+            # "$\frac{5}{6 \phi} = \frac{7}{5 e}$",
+            # "$\frac{1}{6 \phi} = \frac{7}{25 e}$",
+            # "$\frac{5}{42 \phi} = \frac{1}{5 e}$",
+            # "$\frac{5 e}{\phi^{2}} = \frac{42}{5 \phi}$",
+            # "$\frac{5 \pi}{6 \phi} = \frac{7 \pi}{5 e}$",
+            # "$\frac{5}{7 \phi^{2}} = \frac{6}{5 e \phi}$",
+            # "$\frac{25}{7} = \frac{6 \phi}{e}$",
+            # "$\frac{25 \phi}{7} = \frac{6 \phi^{2}}{e}$",
+            # "$\frac{1}{42 \phi} = \frac{1}{25 e}$",
+            # "$\frac{25 \phi}{6} = \frac{7 \phi^{2}}{e}$",
+            # "$\frac{5}{6} = \frac{7 \phi}{5 e}$",
+            # "$\frac{30 e}{7} = \frac{36 \phi}{5}$",
+            # "$\frac{2}{21 \phi} = \frac{4}{25 e}$",
+            # "$\frac{5}{7 \gamma \phi} = \frac{6}{5 \gamma e}$",
+            # "$\frac{25}{14} = \frac{3 \phi}{e}$",
+            # "$\frac{5 e \phi}{6} = \frac{7 \phi^{2}}{5}$",
+            # "$\frac{25}{\phi} = \frac{42}{e}$",
+            # "$\frac{5 \pi}{42} = \frac{\phi \pi}{5 e}$",
+            # "$\frac{5 e}{7 \pi} = \frac{6 \phi}{5 \pi}$",
+            # "$\frac{5 e}{3 \phi} = \frac{14}{5}$",
+            # "$\frac{5}{3 \phi} = \frac{14}{5 e}$",
+            # "$\frac{5 e}{6} = \frac{7 \phi}{5}$",
+            # "$\frac{20 e}{7} = \frac{24 \phi}{5}$",
+        ]
+
+        # Créer des objets Tex pour chaque équation
+        equation_objects = [Tex(equation, color=BLACK) for equation in equations]
+
+        # Positionner les équations verticalement
+        for i, equation in enumerate(equation_objects):
+            equation.move_to(ORIGIN + np.array([0, 3 - i * 1.5, 0]))
+
+        # Animer le défilement vertical
+        self.play(*[Write(equation) for equation in equation_objects])
+        self.wait(1)
+        for i in range(len(equation_objects)):
+            self.play(equation_objects[i].animate.shift(UP * 7), run_time=2)
